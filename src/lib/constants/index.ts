@@ -1,3 +1,9 @@
+interface EnhancedSiteProps {
+  title: string;
+  domain: string;
+  className: string;
+}
+
 export const EnhancedSites: EnhancedSiteProps[] = [
   {
     title: 'Hacker News',

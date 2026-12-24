@@ -1,3 +1,4 @@
+import { paths, isCommentSection, type Section } from '../routes';
 import { Button } from '@/components/ui/button';
 
 import { UserNav } from '@/features/hacker-news/header/user-nav';
@@ -13,16 +14,16 @@ export const HNHeader = ({
   currentSection = 'home',
 }: HNHeaderProps) => {
   const navItems = [
-    { id: 'new', label: 'new', path: '/newest' },
-    { id: 'past', label: 'past', path: '/front' },
-    { id: 'comments', label: 'comments', path: '/newcomments' },
-    { id: 'ask', label: 'ask', path: '/ask' },
-    { id: 'show', label: 'show', path: '/show' },
-    { id: 'jobs', label: 'jobs', path: '/jobs' },
-  ];
+    { id: 'new', label: 'new' },
+    { id: 'past', label: 'past' },
+    { id: 'newcomments', label: 'comments' },
+    { id: 'ask', label: 'ask' },
+    { id: 'show', label: 'show' },
+    { id: 'jobs', label: 'jobs' },
+  ] as const;
 
-  const handleNavClick = (item: { id: string; path: string }) => {
-    window.history.pushState(null, '', item.path);
+  const handleNavClick = (item: { id: Section }) => {
+    window.history.pushState(null, '', paths[item.id]);
     onNavigate?.(item.id);
   };
 
@@ -46,7 +47,7 @@ export const HNHeader = ({
                   onClick={() => handleNavClick(item)}
                   variant='ghost'
                   className={`cursor-pointer transition-colors ${
-                    currentSection === item.id
+                    (currentSection === item.id || (item.id === 'newcomments' && isCommentSection(currentSection)))
                       ? 'text-zinc-800 font-medium'
                       : 'text-zinc-500 hover:text-zinc-800'
                   }`}>

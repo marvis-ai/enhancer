@@ -7,25 +7,16 @@ The Hacker News enhancement uses a **two-script architecture** that separates co
 1. **Content Script** - Hides original design and extracts data
 2. **React UI** - Renders the enhanced interface using Vite
 
-## File Structure
+## Project structure
 
-```text
-src/
-├── assets/
-│   └── scripts/
-│       └── hn.ts              # Content script (data scraper)
-├── features/
-│   └── hacker-news/
-│       ├── index.tsx          # React app entry point
-│       ├── Header.tsx         # Header component
-│       ├── StoryList.tsx      # Story list container
-│       ├── StoryCard.tsx      # Individual story card
-│       ├── styles.css         # Tailwind imports
-│       └── README.md          # Component documentation
-└── lib/
-    └── scripts/
-        └── build-content.ts   # Build script for content scripts
-```
+- `src/assets/scripts/hn.ts` extracts data and deduplicates in-flight page requests.
+- `src/features/hacker-news/routes.ts` maps navigation and browser history to sections.
+- `src/features/hacker-news/contracts.ts` defines story, comment and fetch result types shared across bundles.
+- `src/features/hacker-news/store/hn.ts` owns cached sections and loading state.
+- `public/manifest.json` declares the fixed content bundle filenames and injection order.
+- `vite.config.ts` builds the popup and copies public files. `scripts/build-content.ts` builds the scraper and React UI without clearing the popup output.
+
+Run `pnpm typecheck`, `pnpm lint`, `pnpm test` and `pnpm build` before loading `dist` in Chrome.
 
 ## Data Flow
 

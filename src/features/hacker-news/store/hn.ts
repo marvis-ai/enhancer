@@ -1,3 +1,5 @@
+import { isCommentSection } from '../routes';
+import type { HNStory, HNComment } from '@/features/hacker-news/contracts';
 import { create } from 'zustand';
 
 type SectionType = 'stories' | 'comments';
@@ -44,14 +46,6 @@ const createEmptySectionData = (sectionType: SectionType): SectionData => ({
   isLoadingMore: false,
   hasMore: true,
 });
-
-const isCommentSection = (section: string): boolean => {
-  return (
-    section === 'newcomments' ||
-    section === 'bestcomments' ||
-    section === 'best24comments'
-  );
-};
 
 export const useHNStore = create<HNStore>((set, get) => ({
   sections: {},
@@ -180,17 +174,8 @@ export const useHNStore = create<HNStore>((set, get) => ({
 
       const result = await fetchSection(section, false);
 
-      // Type guard to safely extract data
-      let data: HNStory[] | HNComment[];
-      let hasMore: boolean;
-
-      if ('stories' in result) {
-        data = result.stories;
-        hasMore = result.hasMore;
-      } else {
-        data = result.comments;
-        hasMore = result.hasMore;
-      }
+      const data = 'stories' in result ? result.stories : result.comments;
+      const { hasMore } = result;
 
       get().initializeSection(section, data, hasMore);
       get().updateSectionData(section, data, null, hasMore, false);
@@ -233,35 +218,16 @@ export const useHNStore = create<HNStore>((set, get) => ({
 
       const result = await fetchSection(section, true);
 
-      // Type guard to safely extract data
-      let data: HNStory[] | HNComment[];
-      let hasMore: boolean;
+      const data = 'stories' in result ? result.stories : result.comments;
+      const { hasMore } = result;
 
-      if ('stories' in result) {
-        data = result.stories;
-        hasMore = result.hasMore;
-      } else {
-        data = result.comments;
-        hasMore = result.hasMore;
-      }
-
-      if (data.length === 0) {
-        get().updateSectionData(
-          section,
-          data,
-          sectionData.nextPageUrl,
-          false,
-          false,
-        );
-      } else {
-        get().updateSectionData(
-          section,
-          data,
-          sectionData.nextPageUrl,
-          hasMore,
-          true,
-        );
-      }
+      get().updateSectionData(
+        section,
+        data,
+        sectionData.nextPageUrl,
+        data.length > 0 && hasMore,
+        true,
+      );
     } catch (error) {
       console.error('Error loading more stories:', error);
       get().setLoadingMore(section, false);

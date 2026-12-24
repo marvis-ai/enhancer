@@ -5,7 +5,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const rootDir = path.resolve(__dirname, '../../..');
+const rootDir = path.resolve(__dirname, '..');
 const isWatch = process.argv.includes('--watch');
 
 async function buildContentScripts() {
@@ -15,6 +15,7 @@ async function buildContentScripts() {
   await build({
     root: rootDir,
     configFile: false,
+    publicDir: false,
     plugins: [],
     build: {
       emptyOutDir: false,
@@ -48,6 +49,7 @@ async function buildUIScripts() {
   await build({
     root: rootDir,
     configFile: false,
+    publicDir: false,
     plugins: [
       react({
         babel: {

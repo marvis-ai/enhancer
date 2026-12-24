@@ -1,3 +1,4 @@
+import type { HNComment } from '@/features/hacker-news/contracts';
 import { motion } from 'motion/react';
 
 import { Button } from '@/components/ui/button';

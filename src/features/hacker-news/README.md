@@ -42,7 +42,7 @@ Rendered Components
 
 ## Build Process
 
-Both scripts are built separately by `src/lib/scripts/build-content.ts`:
+Both scripts are built separately by `scripts/build-content.ts`:
 
 - Content script → `dist/assets/hn.js`
 - React UI → `dist/assets/hn-ui.js`

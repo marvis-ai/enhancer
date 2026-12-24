@@ -1,3 +1,4 @@
+import type { HNComment } from '@/features/hacker-news/contracts';
 import { useEffect, useRef, useCallback } from 'react';
 import { LoaderPinwheelIcon } from 'lucide-react';
 
@@ -13,7 +14,7 @@ export const CommentList = ({ currentSection }: CommentListProps) => {
   const { sections, loadMoreStories } = useHNStore();
   const observerRef = useRef<IntersectionObserver | null>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
-  const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const debounceTimerRef = useRef<number | null>(null);
 
   const sectionData = sections[currentSection] || {
     items: [],
@@ -35,7 +36,7 @@ export const CommentList = ({ currentSection }: CommentListProps) => {
     }
 
     // Debounce the load more call
-    debounceTimerRef.current = setTimeout(async () => {
+    debounceTimerRef.current = window.setTimeout(async () => {
       await loadMoreStories(currentSection);
       debounceTimerRef.current = null;
     }, 100); // 100ms debounce

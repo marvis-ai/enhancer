@@ -1,3 +1,5 @@
+import { paths, sectionFromLocation, isCommentSection, type Section } from '../../features/hacker-news/routes';
+import type { HNStory, HNComment, SectionResult } from '../../features/hacker-news/contracts';
 // Content script for Hacker News
 // This script hides the original design and scrapes the content
 
@@ -213,141 +215,45 @@ function getNextPageUrl(doc: Document): string | null {
   return `${window.location.origin}${href.startsWith('/') ? href : '/' + href}`;
 }
 
-// Map section IDs to HN URLs
-function getSectionUrl(section: string): string {
-  const sectionMap: Record<string, string> = {
-    home: '/',
-    new: '/newest',
-    past: '/front',
-    newcomments: '/newcomments',
-    bestcomments: '/bestcomments',
-    best24comments: '/bestcomments?h=24',
-    ask: '/ask',
-    show: '/show',
-    jobs: '/jobs',
-  };
-  return sectionMap[section] || '/';
-}
-
 // Store the next page URL for each section
 const nextPageUrls: Record<string, string | null> = {};
 
-// Track ongoing requests to avoid duplicates
-const ongoingRequests: Record<
-  string,
-  Promise<{ stories: HNStory[]; nextPageUrl: string | null }> | null
-> = {};
+const pending = new Map<string, Promise<Document>>();
 
-// Fetch and scrape stories from a specific URL with deduplication
-async function fetchFromUrl(
-  url: string,
-): Promise<{ stories: HNStory[]; nextPageUrl: string | null }> {
-  // Check if there's already an ongoing request for this URL
-  if (ongoingRequests[url]) {
-    return ongoingRequests[url]!;
-  }
+async function fetchDocument(url: string): Promise<Document> {
+  const existing = pending.get(url);
+  if (existing) return existing;
 
-  // Create the request and store it
-  const requestPromise = (async () => {
-    try {
-      const response = await fetch(url);
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-      }
-      const html = await response.text();
-
-      const parser = new DOMParser();
-      const doc = parser.parseFromString(html, 'text/html');
-
-      const stories = scrapeStories(doc);
-      const nextPageUrl = getNextPageUrl(doc);
-
-      return { stories, nextPageUrl };
-    } catch (e) {
-      console.error('Error fetching from URL:', e);
-      return { stories: [], nextPageUrl: null };
-    }
-  })();
-
-  ongoingRequests[url] = requestPromise;
-
+  const request = fetch(url).then(async response => {
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return new DOMParser().parseFromString(await response.text(), 'text/html');
+  });
+  pending.set(url, request);
   try {
-    const result = await requestPromise;
-    return result;
+    return await request;
   } finally {
-    // Clean up the ongoing request reference
-    delete ongoingRequests[url];
+    pending.delete(url);
   }
 }
 
-// Fetch and scrape stories from a specific section
-async function fetchSection(
-  section: string,
-  isNextPage: boolean = false,
-): Promise<
-  | { stories: HNStory[]; hasMore: boolean }
-  | { comments: HNComment[]; hasMore: boolean }
-> {
-  try {
-    let url: string;
+async function fetchSection(section: string, isNextPage = false): Promise<SectionResult> {
+  if (!Object.hasOwn(paths, section)) throw new Error('Unknown section');
+  const url = isNextPage ? nextPageUrls[section] : paths[section as Section];
+  if (!url) return isCommentSection(section)
+    ? { comments: [], hasMore: false }
+    : { stories: [], hasMore: false };
 
-    if (isNextPage && nextPageUrls[section]) {
-      // Use the stored next page URL
-      url = nextPageUrls[section]!;
-    } else {
-      // First page of the section
-      // For comments sections, use the current path to preserve the specific URL
-      if (
-        (section === 'newcomments' ||
-          section === 'bestcomments' ||
-          section === 'best24comments') &&
-        window.location.pathname.startsWith('/bestcomments')
-      ) {
-        url = window.location.pathname + window.location.search;
-      } else {
-        const sectionPath = getSectionUrl(section);
-        url = `${window.location.origin}${sectionPath}`;
-      }
-    }
-
-    const { stories, nextPageUrl } = await fetchFromUrl(url);
-
-    // Store the next page URL for this section
-    nextPageUrls[section] = nextPageUrl;
-
-    // For comments sections, parse as comments instead of stories
-    if (
-      section === 'newcomments' ||
-      section === 'bestcomments' ||
-      section === 'best24comments'
-    ) {
-      const parser = new DOMParser();
-      const doc = parser.parseFromString(
-        await (await fetch(url)).text(),
-        'text/html',
-      );
-      const comments = scrapeComments(doc);
-      return { comments, hasMore: nextPageUrl !== null };
-    }
-
-    return { stories, hasMore: nextPageUrl !== null };
-  } catch (e) {
-    console.error('Error fetching section:', e);
-    return { stories: [], hasMore: false };
-  }
+  const doc = await fetchDocument(new URL(url, window.location.origin).href);
+  const next = getNextPageUrl(doc);
+  const hasMore = next !== null;
+  const result = isCommentSection(section)
+    ? { comments: scrapeComments(doc), hasMore }
+    : { stories: scrapeStories(doc), hasMore };
+  nextPageUrls[section] = next;
+  return result;
 }
 
-// Expose fetch functions globally for React app to use
-interface EnhancerWindow extends Window {
-  __ENHANCER_AI_FETCH_SECTION__?: (
-    section: string,
-    isNextPage?: boolean,
-  ) => Promise<
-    | { stories: HNStory[]; hasMore: boolean }
-    | { comments: HNComment[]; hasMore: boolean }
-  >;
-}
-(window as EnhancerWindow).__ENHANCER_AI_FETCH_SECTION__ = fetchSection;
+window.__ENHANCER_AI_FETCH_SECTION__ = fetchSection;
 
 // Initialize the enhanced UI
 function init() {
@@ -357,28 +263,13 @@ function init() {
   document.body.appendChild(mount);
 
   // Determine the current section from the URL
-  const path = window.location?.pathname || '';
-  const search = window.location?.search || '';
-  let currentSection = 'home';
-  if (path === '/newest') currentSection = 'new';
-  else if (path === '/front') currentSection = 'past';
-  else if (path === '/newcomments') currentSection = 'newcomments';
-  else if (path === '/bestcomments' && search.includes('h=24'))
-    currentSection = 'best24comments';
-  else if (path === '/bestcomments') currentSection = 'bestcomments';
-  else if (path === '/ask') currentSection = 'ask';
-  else if (path === '/show') currentSection = 'show';
-  else if (path === '/jobs') currentSection = 'jobs';
+  const currentSection = sectionFromLocation(window.location);
 
   // Scrape appropriate data based on section
   let stories: HNStory[] = [];
   let comments: HNComment[] = [];
 
-  if (
-    currentSection === 'newcomments' ||
-    currentSection === 'bestcomments' ||
-    currentSection === 'best24comments'
-  ) {
+  if (isCommentSection(currentSection)) {
     comments = scrapeComments();
   } else {
     stories = scrapeStories();
@@ -399,10 +290,7 @@ function init() {
   setTimeout(() => {
     window.dispatchEvent(
       new CustomEvent('enhancer-ai-data-ready', {
-        detail:
-          currentSection === 'comments'
-            ? { stories: comments, hasMore: nextPageUrl !== null }
-            : { stories, hasMore: nextPageUrl !== null },
+        detail: { stories, comments, hasMore: nextPageUrl !== null },
       }),
     );
     // Hide loading screen once data is ready
