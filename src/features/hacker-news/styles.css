@@ -9,10 +9,11 @@
 @import '@fontsource/newsreader/700.css';
 
 @import 'tailwindcss';
+@import '../../styles/theme.css';
 
 @theme {
-  --font-family-sans: 'Open Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-family-serif: 'Newsreader', serif;
+  --font-sans: 'Open Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-serif: 'Newsreader', serif;
 }
 
 @layer base {
@@ -20,3 +21,29 @@
     @apply font-sans!;
   }
 }
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:host {
+  all: initial;
+  display: block;
+  width: 100%;
+  font-family: 'Open Sans', sans-serif;
+  line-height: 1.5;
+}
+.enhancer-shell {
+  font-family: 'Open Sans', sans-serif;
+  --reading-title: 1.5rem;
+  --reading-body: 1rem;
+}
+.enhancer-shell[data-font="small"] { --reading-title: 1.25rem; --reading-body: .875rem; }
+.enhancer-shell[data-font="large"] { --reading-title: 1.875rem; --reading-body: 1.125rem; }
+.enhancer-shell .story-title { font-size: var(--reading-title); }
+.enhancer-shell .comment-body { font-size: var(--reading-body) !important; }
+.enhancer-shell[data-compact="true"] :is(.story-card,.comment-card) { padding: .65rem; gap: .5rem; }
+.enhancer-shell .comment-body p { margin-bottom: .7em; }
+.enhancer-shell .comment-body a { color: #ea580c; text-decoration: underline; overflow-wrap: anywhere; }
+.enhancer-shell .comment-body pre { overflow-x: auto; white-space: pre-wrap; }
+.enhancer-shell button { cursor: pointer; }
+.enhancer-shell button:disabled { cursor: default; }
+.enhancer-shell :is(a,button,input,select):focus-visible { outline: 2px solid #f97316; outline-offset: 2px; }

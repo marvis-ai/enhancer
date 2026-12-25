@@ -1,15 +1,17 @@
 {
   "name": "enhancer-ai",
   "private": true,
-  "version": "0.1.1",
+  "version": "0.1.2",
   "type": "module",
   "scripts": {
     "dev": "concurrently \"pnpm run dev:popup\" \"pnpm run dev:content\"",
     "dev:popup": "vite build --watch",
-    "dev:content": "tsx src/lib/scripts/*.ts --watch",
-    "build": "tsc -b && rimraf dist && vite build && tsx src/lib/scripts/*.ts",
+    "dev:content": "node --import tsx scripts/build-content.ts --watch",
+    "build": "tsc -b && rimraf dist && vite build && node --import tsx scripts/build-content.ts && node --import tsx scripts/verify-build.ts",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "typecheck": "tsc -b",
+    "test": "node --import tsx --test tests/*.test.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.0.0",
@@ -52,10 +54,5 @@
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.46.4",
     "vite": "npm:rolldown-vite@7.2.5"
-  },
-  "pnpm": {
-    "overrides": {
-      "vite": "npm:rolldown-vite@7.2.5"
-    }
   }
 }

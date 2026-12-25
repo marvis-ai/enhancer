@@ -1,50 +1,7 @@
-# Hacker News UI Components
+# Hacker News adapter
 
-This directory contains the React components for the enhanced Hacker News interface.
+The content entry point is `index.tsx`. It reads extension preferences, initializes the feed from the native document, and mounts the React interface in a Shadow DOM. The parser and same-origin request service live in `src/assets/scripts/hn.ts`.
 
-## Architecture
+The section store accepts a fetch function through its factory, keeping UI and networking separate. The library stores saved stories and hidden IDs in Chrome local storage. Sorting and filtering are pure functions.
 
-The HN enhancement uses a two-script approach:
-
-1. **Content Script** (`src/assets/scripts/hn.ts`)
-   - Hides the original HN design
-   - Scrapes story data from the page
-   - Creates a root container for React
-   - Dispatches data to the React UI
-
-2. **React UI** (`src/features/hacker-news/index.tsx`)
-   - Renders the enhanced interface
-   - Receives data from content script
-   - Built with Vite and injected as IIFE
-
-## Components
-
-- `index.tsx` - Main app component and entry point
-- `Header.tsx` - HN header with branding
-- `StoryList.tsx` - Container for story cards
-- `StoryCard.tsx` - Individual story card with metadata
-- `types.ts` - Shared TypeScript interfaces
-- `styles.css` - Tailwind CSS imports
-
-## Data Flow
-
-```text
-Original HN Page
-    ↓
-Content Script (hn.ts)
-    ↓ (scrapes & hides)
-window.__ENHANCER_AI_STORIES__
-    ↓ (event: enhancer-ai-data-ready)
-React UI (index.tsx)
-    ↓
-Rendered Components
-```
-
-## Build Process
-
-Both scripts are built separately by `src/lib/scripts/build-content.ts`:
-
-- Content script → `dist/assets/hn.js`
-- React UI → `dist/assets/hn-ui.js`
-
-Both are loaded via manifest.json content_scripts.
+Run the project-level typecheck, lint, tests, and build before loading the extension in Chrome. Inspect the supported feed routes, native discussion pages, popup toggling, persistence across reloads, and Sparkle on a device with and without on-device AI support.

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Enhancer AI",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Enhance the reading experience on news sites with a modern, beautiful UI, and AI-powered insights",
   "permissions": [
     "storage"
@@ -28,13 +28,19 @@
         "https://news.ycombinator.com/*"
       ],
       "js": [
-        "assets/hn.js",
         "assets/hn-ui.js"
       ],
-      "css": [
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
         "assets/hn-ui.css"
       ],
-      "run_at": "document_start"
+      "matches": [
+        "https://news.ycombinator.com/*"
+      ]
     }
   ]
 }
