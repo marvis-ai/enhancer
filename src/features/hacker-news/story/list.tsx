@@ -1,134 +1,36 @@
-import type { HNStory, HNComment } from '@/features/hacker-news/contracts';
-import { useEffect, useRef, useCallback } from 'react';
+import { useState, useCallback } from 'react';
 import { LoaderPinwheelIcon } from 'lucide-react';
+import { useHNStore } from '../store/hn';
+import { StoryCard } from './card';
+import { Tabbar } from '../header/tabbar';
+import { FeedPagination } from '../FeedPagination';
+import { filterStories, type DateRange, type StorySort } from './filter';
+import { useLibrary } from '../use-library';
+import { Button } from '@/components/ui/button';
 
-import { useHNStore } from '@/features/hacker-news/store/hn';
+export const StoryList = ({ currentSection }: { currentSection: string }) => {
+  const section = useHNStore(state => state.sections[currentSection]);
+  const loadMore = useHNStore(state => state.loadMoreStories);
+  const loadSection = useHNStore(state => state.loadSection);
+  const { library, save, hide, error } = useLibrary();
+  const [sort, setSort] = useState<StorySort>('ranked');
+  const [range, setRange] = useState<DateRange>('all');
+  const [query, setQuery] = useState('');
+  const [showHidden, setShowHidden] = useState(false);
+  const onMore = useCallback(() => void loadMore(currentSection), [loadMore, currentSection]);
+  const stories = (section?.items ?? []).filter(item => 'points' in item);
+  const visible = filterStories(stories, library, sort, range, query, showHidden);
+  const savedView = sort === 'saved';
 
-import { StoryCard } from '@/features/hacker-news/story/card';
-import { CommentCard } from '@/features/hacker-news/comment/card';
-
-interface StoryListProps {
-  currentSection: string;
-}
-
-export const StoryList = ({ currentSection }: StoryListProps) => {
-  const { sections, loadMoreStories } = useHNStore();
-  const observerRef = useRef<IntersectionObserver | null>(null);
-  const loadMoreRef = useRef<HTMLDivElement>(null);
-  const debounceTimerRef = useRef<number | null>(null);
-
-  const sectionData = sections[currentSection] || {
-    items: [],
-    sectionType: 'stories' as const,
-    isLoading: false,
-    isLoadingMore: false,
-    hasMore: false,
-    nextPageUrl: null,
-  };
-
-  const { items, sectionType, isLoading, isLoadingMore, hasMore } = sectionData;
-
-  const handleLoadMore = useCallback(async () => {
-    if (isLoading || isLoadingMore || !hasMore) return;
-
-    // Clear any existing debounce timer
-    if (debounceTimerRef.current) {
-      clearTimeout(debounceTimerRef.current);
-    }
-
-    // Debounce the load more call
-    debounceTimerRef.current = window.setTimeout(async () => {
-      await loadMoreStories(currentSection);
-      debounceTimerRef.current = null;
-    }, 100); // 100ms debounce
-  }, [isLoading, isLoadingMore, hasMore, currentSection, loadMoreStories]);
-
-  useEffect(() => {
-    if (observerRef.current) {
-      observerRef.current.disconnect();
-    }
-
-    observerRef.current = new IntersectionObserver(
-      (entries) => {
-        if (
-          entries[0].isIntersecting &&
-          !isLoading &&
-          !isLoadingMore &&
-          hasMore
-        ) {
-          handleLoadMore();
-        }
-      },
-      { threshold: 0.1 },
-    );
-
-    if (loadMoreRef.current) {
-      observerRef.current.observe(loadMoreRef.current);
-    }
-
-    return () => {
-      if (observerRef.current) {
-        observerRef.current.disconnect();
-      }
-      if (debounceTimerRef.current) {
-        clearTimeout(debounceTimerRef.current);
-      }
-    };
-  }, [handleLoadMore, isLoading, isLoadingMore, hasMore]);
-
-  if (isLoading) {
-    return (
-      <div className='flex items-center justify-center py-12'>
-        <div className='flex items-center gap-2 text-zinc-500'>
-          <LoaderPinwheelIcon className='w-5 h-5 animate-spin' />
-          <span>Loading...</span>
-        </div>
-      </div>
-    );
-  }
-
-  if (items.length === 0) {
-    return (
-      <div className='text-center py-12 text-zinc-500'>
-        {sectionType === 'comments' ? 'No comments found' : 'No stories found'}
-      </div>
-    );
-  }
-
-  return (
-    <div className='space-y-3'>
-      {items.map((item) =>
-        sectionType === 'comments' ? (
-          <CommentCard
-            key={item.id}
-            comment={item as HNComment}
-          />
-        ) : (
-          <StoryCard
-            key={item.id}
-            story={item as HNStory}
-          />
-        ),
-      )}
-
-      {hasMore && (
-        <div
-          ref={loadMoreRef}
-          className='py-8 flex justify-center'>
-          {isLoadingMore && (
-            <div className='flex items-center gap-2 text-zinc-500'>
-              <LoaderPinwheelIcon className='w-5 h-5 animate-spin' />
-              <span>Loading more...</span>
-            </div>
-          )}
-        </div>
-      )}
-
-      {!hasMore && items.length > 0 && (
-        <div className='text-center py-8 text-zinc-500'>
-          You've reached the end
-        </div>
-      )}
-    </div>
-  );
+  return <div className="space-y-3">
+    <Tabbar sort={sort} onSort={setSort} range={range} onRange={setRange} query={query} onQuery={setQuery} showHidden={showHidden} onShowHidden={setShowHidden} />
+    {error && <p role="alert" className="text-red-600 text-sm">{error}</p>}
+    {!savedView && section?.isLoading && <p className="flex justify-center gap-2 py-12 text-zinc-500"><LoaderPinwheelIcon className="size-5 animate-spin" />Loading…</p>}
+    {!savedView && !section?.loaded && section?.error && <div className="text-center py-8"><p role="alert">{section.error}</p><Button onClick={() => void loadSection(currentSection, true)}>Retry</Button></div>}
+    {(!section?.isLoading || savedView) && visible.map(story => <StoryCard key={story.id} story={story}
+      saved={!!library.saved[story.id]} hidden={!!library.hidden[story.id]} onSave={() => void save(story, !library.saved[story.id])} onHide={() => void hide(story.id, !library.hidden[story.id])} />)}
+    {!visible.length && (!section?.isLoading || savedView) && (savedView || section?.loaded) && <p className="text-center text-zinc-500 py-8">{savedView ? 'No saved stories match.' : 'No stories match your filters.'}</p>}
+    {!savedView && section?.loaded && <FeedPagination hasMore={section.hasMore} error={section.error} loading={section.isLoadingMore}
+      auto={visible.length > 0 && !query && range === 'all'} onMore={onMore} />}
+  </div>;
 };

@@ -6,12 +6,12 @@
   "scripts": {
     "dev": "concurrently \"pnpm run dev:popup\" \"pnpm run dev:content\"",
     "dev:popup": "vite build --watch",
-    "dev:content": "tsx scripts/build-content.ts --watch",
-    "build": "tsc -b && rimraf dist && vite build && tsx scripts/build-content.ts",
+    "dev:content": "node --import tsx scripts/build-content.ts --watch",
+    "build": "tsc -b && rimraf dist && vite build && node --import tsx scripts/build-content.ts && node --import tsx scripts/verify-build.ts",
     "lint": "eslint .",
     "preview": "vite preview",
     "typecheck": "tsc -b",
-    "test": "tsx --test tests/*.test.ts"
+    "test": "node --import tsx --test tests/*.test.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.0.0",

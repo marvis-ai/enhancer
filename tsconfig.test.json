@@ -3,11 +3,11 @@
   "compilerOptions": {
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.test.tsbuildinfo",
     "types": [
-      "node"
+      "node",
+      "chrome"
     ]
   },
   "include": [
-    "tests",
-    "src/global.d.ts"
+    "tests"
   ]
 }

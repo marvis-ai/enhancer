@@ -1,236 +1,63 @@
 import { isCommentSection } from '../routes';
-import type { HNStory, HNComment } from '@/features/hacker-news/contracts';
+import { fetchSection } from '../../../assets/scripts/hn';
+import type { SectionResult, HNStory, HNComment } from '../contracts';
 import { create } from 'zustand';
 
-type SectionType = 'stories' | 'comments';
-
+type Item = HNStory | HNComment;
 interface SectionData {
-  items: HNStory[] | HNComment[];
-  sectionType: SectionType;
-  nextPageUrl: string | null;
-  isLoadingMore: boolean;
+  items: Item[];
+  sectionType: 'stories' | 'comments';
   isLoading: boolean;
+  isLoadingMore: boolean;
   hasMore: boolean;
+  loaded: boolean;
+  error: string | null;
 }
-
 interface HNStore {
   sections: Record<string, SectionData>;
   currentSection: string;
-  loadingSections: Set<string>; // Track sections being loaded
-
-  // Actions
   setCurrentSection: (section: string) => void;
-  initializeSection: (
-    section: string,
-    data: HNStory[] | HNComment[],
-    hasMore: boolean,
-  ) => void;
-  loadSection: (section: string) => Promise<void>;
+  initializeSection: (section: string, data: Item[], hasMore: boolean) => void;
+  loadSection: (section: string, force?: boolean) => Promise<void>;
   loadMoreStories: (section: string) => Promise<void>;
-  setLoading: (section: string, isLoading: boolean) => void;
-  setLoadingMore: (section: string, isLoadingMore: boolean) => void;
-  updateSectionData: (
-    section: string,
-    data: HNStory[] | HNComment[],
-    nextPageUrl: string | null,
-    hasMore: boolean,
-    append?: boolean,
-  ) => void;
+}
+function empty(section: string): SectionData {
+  return { items: [], sectionType: isCommentSection(section) ? 'comments' : 'stories',
+    isLoading: false, isLoadingMore: false, hasMore: false, loaded: false, error: null };
+}
+function mergeItems(previous: Item[], next: Item[]) {
+  return Array.from(new Map([...previous, ...next].map(item => [item.id, item])).values());
 }
 
-const createEmptySectionData = (sectionType: SectionType): SectionData => ({
-  items: [],
-  sectionType,
-  nextPageUrl: null,
-  isLoading: false,
-  isLoadingMore: false,
-  hasMore: true,
-});
-
-export const useHNStore = create<HNStore>((set, get) => ({
-  sections: {},
-  currentSection: 'home',
-  loadingSections: new Set(),
-
-  setCurrentSection: (section: string) => {
-    set({ currentSection: section });
-  },
-
-  initializeSection: (
-    section: string,
-    data: HNStory[] | HNComment[],
-    hasMore: boolean,
-  ) => {
-    set((state) => {
-      // Only initialize if the section doesn't exist or has no data
-      const existingSection = state.sections[section];
-      if (existingSection && existingSection.items.length > 0) {
-        return state;
+export function createHNStore(fetchFeed: (section: string, append: boolean) => Promise<SectionResult>) {
+  return create<HNStore>((set, get) => {
+    const patch = (section: string, data: Partial<SectionData>) =>
+      set(state => ({ sections: { ...state.sections, [section]: { ...(state.sections[section] ?? empty(section)), ...data } } }));
+    async function request(section: string, append: boolean, force = false) {
+      const existing = get().sections[section] ?? empty(section);
+      if (existing.isLoading || existing.isLoadingMore || (append && !existing.hasMore) || (!append && existing.loaded && !force)) return;
+      patch(section, { isLoading: !append, isLoadingMore: append, error: null });
+      try {
+        const result = await fetchFeed(section, append);
+        const items = 'stories' in result ? result.stories : result.comments;
+        const merged = append ? mergeItems(existing.items, items) : mergeItems([], items);
+        patch(section, { items: merged, loaded: true,
+          hasMore: result.hasMore && (!append || merged.length > existing.items.length) });
+      } catch (error) {
+        console.error('Unable to load section:', error);
+        patch(section, { error: append ? 'Could not load more. Try again.' : 'Could not load this feed. Try again.' });
+      } finally {
+        patch(section, { isLoading: false, isLoadingMore: false });
       }
-
-      const sectionType: SectionType = isCommentSection(section)
-        ? 'comments'
-        : 'stories';
-
-      return {
-        sections: {
-          ...state.sections,
-          [section]: {
-            items: data,
-            sectionType,
-            nextPageUrl: null,
-            isLoading: false,
-            isLoadingMore: false,
-            hasMore,
-          },
-        },
-      };
-    });
-  },
-
-  setLoading: (section: string, isLoading: boolean) => {
-    set((state) => ({
-      sections: {
-        ...state.sections,
-        [section]: {
-          ...(state.sections[section] || createEmptySectionData('stories')),
-          isLoading,
-        },
-      },
-    }));
-  },
-
-  setLoadingMore: (section: string, isLoadingMore: boolean) => {
-    set((state) => ({
-      sections: {
-        ...state.sections,
-        [section]: {
-          ...(state.sections[section] || createEmptySectionData('stories')),
-          isLoadingMore,
-        },
-      },
-    }));
-  },
-
-  updateSectionData: (
-    section: string,
-    data: HNStory[] | HNComment[],
-    nextPageUrl: string | null,
-    hasMore: boolean,
-    append: boolean = false,
-  ) => {
-    set((state) => {
-      const existingData =
-        state.sections[section] || createEmptySectionData('stories');
-
-      const newData: HNStory[] | HNComment[] = append
-        ? ([...existingData.items, ...data] as HNStory[] | HNComment[])
-        : data;
-
-      const newState = {
-        sections: {
-          ...state.sections,
-          [section]: {
-            ...existingData,
-            items: newData,
-            nextPageUrl,
-            isLoading: false,
-            isLoadingMore: false,
-            hasMore,
-          },
-        },
-      };
-
-      return newState;
-    });
-  },
-
-  loadSection: async (section: string) => {
-    const state = get();
-
-    // If section already has data or is being loaded, don't reload
-    if (
-      state.sections[section]?.items.length > 0 ||
-      state.loadingSections.has(section)
-    ) {
-      return;
     }
+    return {
+      sections: {}, currentSection: 'home',
+      setCurrentSection: section => set({ currentSection: section }),
+      initializeSection: (section, items, hasMore) => patch(section, { items: mergeItems([], items), loaded: true, hasMore }),
+      loadSection: (section, force) => request(section, false, force),
+      loadMoreStories: section => request(section, true),
+    };
+  });
+}
 
-    // Add to loading sections
-    set((prevState) => ({
-      loadingSections: new Set([...prevState.loadingSections, section]),
-    }));
-
-    // Set loading state
-    get().setLoading(section, true);
-
-    try {
-      const fetchSection = window.__ENHANCER_AI_FETCH_SECTION__;
-      if (!fetchSection) {
-        console.error('Fetch section function not available');
-        get().setLoading(section, false);
-        return;
-      }
-
-      const result = await fetchSection(section, false);
-
-      const data = 'stories' in result ? result.stories : result.comments;
-      const { hasMore } = result;
-
-      get().initializeSection(section, data, hasMore);
-      get().updateSectionData(section, data, null, hasMore, false);
-    } catch (error) {
-      console.error('Error loading section:', error);
-      get().setLoading(section, false);
-    } finally {
-      // Remove from loading sections
-      set((prevState) => {
-        const newLoadingSections = new Set(prevState.loadingSections);
-        newLoadingSections.delete(section);
-        return { loadingSections: newLoadingSections };
-      });
-    }
-  },
-
-  loadMoreStories: async (section: string) => {
-    const state = get();
-    const sectionData = state.sections[section];
-
-    if (
-      !sectionData ||
-      sectionData.isLoading ||
-      sectionData.isLoadingMore ||
-      !sectionData.hasMore
-    ) {
-      return;
-    }
-
-    // Set loading more state
-    get().setLoadingMore(section, true);
-
-    try {
-      const fetchSection = window.__ENHANCER_AI_FETCH_SECTION__;
-      if (!fetchSection) {
-        console.error('Fetch section function not available');
-        get().setLoadingMore(section, false);
-        return;
-      }
-
-      const result = await fetchSection(section, true);
-
-      const data = 'stories' in result ? result.stories : result.comments;
-      const { hasMore } = result;
-
-      get().updateSectionData(
-        section,
-        data,
-        sectionData.nextPageUrl,
-        data.length > 0 && hasMore,
-        true,
-      );
-    } catch (error) {
-      console.error('Error loading more stories:', error);
-      get().setLoadingMore(section, false);
-    }
-  },
-}));
+export const useHNStore = createHNStore(fetchSection);

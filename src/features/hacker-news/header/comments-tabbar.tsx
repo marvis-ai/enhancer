@@ -23,7 +23,7 @@ export const CommentsTabbar = ({ activeTab, onNavigate }: CommentsTabbarProps) =
         className={cn(
           'gap-2 cursor-pointer',
           activeTab === 'newcomments'
-            ? 'bg-white/75 dark:bg-zinc-900/75 text-primary-foreground'
+            ? 'bg-white/75 dark:bg-zinc-900/75 text-orange-600'
             : '',
         )}
         onClick={() => handleTabClick('newcomments')}>
@@ -36,7 +36,7 @@ export const CommentsTabbar = ({ activeTab, onNavigate }: CommentsTabbarProps) =
         className={cn(
           'gap-2 cursor-pointer',
           activeTab === 'bestcomments'
-            ? 'bg-white/75 dark:bg-zinc-900/75 text-primary-foreground'
+            ? 'bg-white/75 dark:bg-zinc-900/75 text-orange-600'
             : '',
         )}
         onClick={() => handleTabClick('bestcomments')}>
@@ -49,7 +49,7 @@ export const CommentsTabbar = ({ activeTab, onNavigate }: CommentsTabbarProps) =
         className={cn(
           'gap-2 cursor-pointer',
           activeTab === 'best24comments'
-            ? 'bg-white/75 dark:bg-zinc-900/75 text-primary-foreground'
+            ? 'bg-white/75 dark:bg-zinc-900/75 text-orange-600'
             : '',
         )}
         onClick={() => handleTabClick('best24comments')}>

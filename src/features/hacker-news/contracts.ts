@@ -9,6 +9,8 @@ export interface HNStory {
   time: string;
   commentsCount: number;
   commentsUrl: string;
+  publishedAt?: string;
+  voteUrl?: string;
 }
 
 export interface HNComment {
@@ -19,6 +21,8 @@ export interface HNComment {
   titleUrl: string;
   body: string;
   timeAgo: string;
+  voteUrl?: string;
+  permalink?: string;
 }
 
 export type SectionResult =

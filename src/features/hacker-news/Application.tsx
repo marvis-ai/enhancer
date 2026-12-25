@@ -1,113 +1,60 @@
-import { isCommentSection, sectionFromLocation } from './routes';
-import type { HNStory, HNComment } from '@/features/hacker-news/contracts';
-import { useEffect, useCallback } from 'react';
+import { isCommentSection, sectionFromLocation, supportsFeed } from './routes';
+import { useEffect, useCallback, useLayoutEffect, useState } from 'react';
+import { HNHeader } from './header';
+import { StoryList } from './story/list';
+import { CommentList } from './comment/list';
+import { CommentsTabbar } from './header/comments-tabbar';
+import { useHNStore } from './store/hn';
+import { usePreferences } from '@/lib/extension/use-preferences';
+import type { Preferences } from '@/lib/extension/preferences';
+import type { Account } from './header/user-nav';
+import { ReadingProgress } from './ReadingProgress';
 
-import { HNHeader } from '@/features/hacker-news/header';
-import { StoryList } from '@/features/hacker-news/story/list';
-import { CommentList } from '@/features/hacker-news/comment/list';
-import { CommentsTabbar } from '@/features/hacker-news/header/comments-tabbar';
-import { useHNStore } from '@/features/hacker-news/store/hn';
-
-export const HackerNewsApp = () => {
-  const { currentSection, setCurrentSection, initializeSection, loadSection } =
-    useHNStore();
-
-  const handleNavigate = useCallback(
-    async (section: string) => {
-      // Prevent duplicate navigation for the same section
-      if (section === currentSection) return;
-
-      // Scroll to top instantly when switching sections
-      window.scrollTo({ top: 0 });
-
-      setCurrentSection(section);
-      await loadSection(section);
-    },
-    [currentSection, setCurrentSection, loadSection],
-  );
-
-  // Initialize with existing data if available
-  const showingComments = isCommentSection(currentSection);
+export const HackerNewsApp = ({ initialPreferences, account, onReady }: {
+  initialPreferences: Preferences; account: Account; onReady: () => void;
+}) => {
+  const currentSection = useHNStore(state => state.currentSection);
+  const setCurrentSection = useHNStore(state => state.setCurrentSection);
+  const loadSection = useHNStore(state => state.loadSection);
+  const { preferences } = usePreferences(initialPreferences);
+  const [systemDark, setSystemDark] = useState(() => matchMedia('(prefers-color-scheme: dark)').matches);
+  useLayoutEffect(onReady, [onReady]);
+  useEffect(() => {
+    if (!preferences.enabled) location.reload();
+  }, [preferences.enabled]);
 
   useEffect(() => {
-    const section = sectionFromLocation(window.location);
-
+    const media = matchMedia('(prefers-color-scheme: dark)');
+    const listener = () => setSystemDark(media.matches);
+    media.addEventListener('change', listener);
+    return () => media.removeEventListener('change', listener);
+  }, []);
+  const dark = preferences.theme === 'dark' || (preferences.theme === 'system' && systemDark);
+  const navigate = useCallback((section: string) => {
     setCurrentSection(section);
+    window.scrollTo({ top: 0 });
+    void loadSection(section);
+  }, [setCurrentSection, loadSection]);
 
-    // Initialize with existing data if available
-    const initialData = isCommentSection(section)
-      ? window.__ENHANCER_AI_COMMENTS__ || []
-      : window.__ENHANCER_AI_STORIES__ || [];
-
-    if (initialData.length > 0) {
-      // Extract next page URL from the document
-      const moreLink = document.querySelector('a.morelink[rel="next"]');
-      const nextPageUrl = moreLink?.getAttribute('href') || null;
-
-      // Only initialize if the section doesn't already have data
-      const currentState = useHNStore.getState();
-      if (!currentState.sections[section]?.items.length) {
-        initializeSection(section, initialData, !!nextPageUrl);
-
-        // Update the section data with the nextPageUrl
-        const { updateSectionData } = useHNStore.getState();
-        updateSectionData(section, initialData, nextPageUrl, !!nextPageUrl, false);
-      }
-    }
-
-    const handleDataReady = (event: Event) => {
-      const customEvent = event as CustomEvent<{
-        stories: HNStory[];
-        comments: HNComment[];
-        hasMore: boolean;
-      }>;
-
-      // Only initialize if the section doesn't already have data
-      const currentState = useHNStore.getState();
-      if (!currentState.sections[section]?.items.length) {
-        const data = isCommentSection(section)
-          ? customEvent.detail.comments
-          : customEvent.detail.stories;
-
-        initializeSection(section, data, customEvent.detail.hasMore);
-      }
+  useEffect(() => {
+    const pop = () => {
+      if (!supportsFeed(location.pathname)) { location.reload(); return; }
+      navigate(sectionFromLocation(location));
     };
+    window.addEventListener('popstate', pop);
+    return () => window.removeEventListener('popstate', pop);
+  }, [navigate]);
 
-    const handlePopState = () => {
-      const section = sectionFromLocation(window.location);
-      if (!section) return;
-      // Scroll to top instantly when navigating via browser back/forward
-      window.scrollTo({ top: 0 });
-      handleNavigate(section);
-    };
-
-    window.addEventListener('enhancer-ai-data-ready', handleDataReady);
-    window.addEventListener('popstate', handlePopState);
-
-    return () => {
-      window.removeEventListener('enhancer-ai-data-ready', handleDataReady);
-      window.removeEventListener('popstate', handlePopState);
-    };
-  }, [setCurrentSection, initializeSection, handleNavigate]);
-
-  return (
-    <main className='min-h-screen bg-linear-to-br from-purple-50/85 via-pink-50/85 to-orange-50/85 dark:from-zinc-900 dark:via-slate-800 dark:to-zinc-800'>
-      <HNHeader
-        onNavigate={handleNavigate}
-        currentSection={currentSection}
-      />
-
-      <div className='max-w-5xl mx-auto px-6 py-6 gap-6'>
-        {/* Comments Tabbar */}
-        {showingComments && <CommentsTabbar activeTab={currentSection} onNavigate={handleNavigate} />}
-
-        {/* Comments List */}
-        {showingComments ? (
-          <CommentList currentSection={currentSection} />
-        ) : (
-          <StoryList currentSection={currentSection} />
-        )}
+  const showingComments = isCommentSection(currentSection);
+  return <div className={dark ? 'dark' : ''} style={{ colorScheme: dark ? 'dark' : 'light' }}>
+    <main data-font={preferences.fontSize} data-compact={preferences.compact}
+      className="enhancer-shell min-h-screen bg-linear-to-br from-purple-50/85 via-pink-50/85 to-orange-50/85 dark:from-zinc-900 dark:via-slate-800 dark:to-zinc-800 text-zinc-700 dark:text-zinc-300">
+      <HNHeader preferences={preferences} account={account} onNavigate={navigate} currentSection={currentSection} />
+      <ReadingProgress />
+      <div className="max-w-5xl mx-auto px-3 sm:px-6 py-6">
+        {showingComments && <CommentsTabbar activeTab={currentSection} onNavigate={navigate} />}
+        {showingComments ? <CommentList currentSection={currentSection} /> : <StoryList currentSection={currentSection} />}
       </div>
     </main>
-  );
+  </div>;
 };

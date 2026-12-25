@@ -1,9 +1,9 @@
 import type { HNComment } from '@/features/hacker-news/contracts';
 import { motion } from 'motion/react';
 
-import { Button } from '@/components/ui/button';
+import { VoteLink } from '../VoteLink';
 import { ClockIcon, UserIcon } from 'lucide-react';
-import { FaCaretUp } from 'react-icons/fa';
+
 
 interface CommentCardProps {
   comment: HNComment;
@@ -13,19 +13,19 @@ export const CommentCard = ({ comment }: CommentCardProps) => {
   return (
     <motion.article
       whileTap={{ scale: 0.99 }}
-      className='bg-white/75 dark:bg-zinc-900/75 backdrop-blur-xs rounded-md p-4 transition-all overflow-hidden border border-white dark:border-zinc-900 group'>
+      className='comment-card bg-white/75 dark:bg-zinc-900/75 backdrop-blur-xs rounded-md p-4 transition-all overflow-hidden border border-white dark:border-zinc-900 group'>
       {/* Header with username and timestamp */}
       <div className='flex items-center justify-between mb-3'>
         <div className='flex items-center gap-3 text-xs text-zinc-500'>
           <div className='flex items-center gap-1'>
             <UserIcon className='size-3' />
-            <span className='font-medium'>
+            <a href={'https://news.ycombinator.com/user?' + new URLSearchParams({ id: comment.username })} className='font-medium hover:text-orange-500'>
               {comment.username || 'Unknown User'}
-            </span>
+            </a>
           </div>
           <div className='flex items-center gap-1'>
             <ClockIcon className='size-3 text-zinc-500' />
-            <span>{comment.timeAgo || 'Unknown time'}</span>
+            <a href={comment.permalink}>{comment.timeAgo || 'Unknown time'}</a>
           </div>
         </div>
       </div>
@@ -34,18 +34,13 @@ export const CommentCard = ({ comment }: CommentCardProps) => {
         {/* Comment body */}
         {comment.body && (
           <div
-            className='flex-1 text-base! text-zinc-600! dark:text-zinc-400! mb-4 leading-relaxed'
+            className='comment-body min-w-0 break-words flex-1 text-base! text-zinc-600! dark:text-zinc-400! mb-4 leading-relaxed'
             dangerouslySetInnerHTML={{ __html: comment.body }}
           />
         )}
         {/* Vote Section */}
-        <div className='shrink-0 w-24 flex flex-col items-center justify-center gap-0.5 group'>
-          <Button
-            className='cursor-pointer'
-            size='icon'
-            variant='ghost'>
-            <FaCaretUp className='size-6 text-zinc-300 group-hover:text-orange-500' />
-          </Button>
+        <div className='shrink-0 w-12 sm:w-24 flex flex-col items-center justify-center gap-0.5 group'>
+          <VoteLink voteUrl={comment.voteUrl} itemUrl={comment.permalink || comment.titleUrl} />
         </div>
       </div>
 

@@ -19,7 +19,7 @@ export const HNLogo = ({ onNavigate }: HNLogoProps) => {
         Y
       </div>
       <h1 className='text-zinc-900 text-lg font-semibold'>
-        <span className='text-zinc-600'>Hacker News</span>
+        <span className='text-zinc-600 dark:text-zinc-300'>Hacker News</span>
       </h1>
     </Button>
   );
